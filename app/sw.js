@@ -1,5 +1,5 @@
 // Offline cache for the website version. Network first, cache as fallback.
-const CACHE = 'cardioai-v6-human-language';
+const CACHE = 'cardioai-v7-device-age';
 const FILES = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'data/labels-ru.json', 'icons/icon.svg', 'icons/icon-192.png',
   'js/main.js', 'js/summary.js', 'js/report.js', 'js/analysis2.js', 'js/analysis2-report.js', 'js/orlov.js', 'js/orlov-labels.js', 'js/orlov-waveform.js', 'js/orlov-report.js', 'js/human-report.js', 'js/autofile.js', 'js/ecg301.js', 'js/measure.js', 'js/waveform.js', 'js/signal.js', 'js/rules.js', 'js/compare.js', 'js/store.js', 'js/charts.js', 'js/files.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));

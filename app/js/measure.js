@@ -46,6 +46,23 @@ export function ageAt(birthDate, when) {
   return age;
 }
 
+// A device age belongs to its recording date. Do not turn it into a birth date
+// or silently apply it to another recording. A supplied DOB always wins.
+export function ageForRecord(patient, record) {
+  const birthAge = ageAt(patient?.birthDate, record?.recordedAt);
+  if (birthAge !== null) return birthAge;
+  const age = record?.devicePatient?.age?.years;
+  return Number.isInteger(age) && age >= 1 && age <= 120 ? age : null;
+}
+
+export function patientAgeText(patient) {
+  const age = ageAt(patient?.birthDate);
+  const text = n => `${n} ${n % 100 >= 11 && n % 100 <= 14 ? 'лет' : n % 10 === 1 ? 'год' : [2, 3, 4].includes(n % 10) ? 'года' : 'лет'}`;
+  if (age !== null) return text(age);
+  const device = patient?.deviceAge;
+  return Number.isInteger(device?.years) ? `${text(device.years)} · из прибора на ${String(device.recordedAt || '').slice(0, 10)}` : null;
+}
+
 // Circular difference of two axes in degrees, signed, in (-180, 180].
 export function axisDelta(a, b) {
   let d = ((b - a) % 360 + 360) % 360;

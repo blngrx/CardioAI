@@ -22,6 +22,7 @@ from ecg_reader import LEADS
 from patient_store import PatientStore
 from model_setup import ModelSetup, clean_env, packages_ready, runtime_python, work_dir
 import folder_worker
+import direct_tools
 
 # In a packaged desktop build the module sits at the bundle root; resources keep repo layout.
 APP = (Path(sys._MEIPASS) / 'outputs/ecg-reader' if getattr(sys, 'frozen', False)
@@ -122,6 +123,13 @@ class LocalServer(ThreadingHTTPServer):
         self.runs = Path(runs) if runs else APP / 'local-runs'
         self.runs.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.store = PatientStore(self.runs / 'cardioai-store')
+        # Private discovery file for local MCP/CLI clients. Never log the token.
+        connection = self.runs / 'connection.json'
+        temporary = connection.with_name('connection-' + self.token[:12] + '.tmp')
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, 'w', encoding='utf-8') as stream:
+            json.dump(dict(url=f'http://127.0.0.1:{self.server_address[1]}', token=self.token, pid=os.getpid()), stream)
+        temporary.replace(connection)
         self.jobs = {}
         self.slot = threading.BoundedSemaphore(1)
         for entry in sorted(self.runs.glob('*/job.json')):
@@ -461,6 +469,16 @@ class Handler(BaseHTTPRequestHandler):
             data = strict_json(self.rfile.read(size))
             if not isinstance(data, dict):
                 raise ValueError('Ожидается объект JSON')
+            if self.path in ('/api/tools/inspect-ecg', '/api/tools/import-ecg', '/api/tools/refresh-demographics'):
+                raw = uploaded(data, 'record')
+                filename = data.get('filename')
+                if not isinstance(filename, str) or not filename:
+                    raise ValueError('Укажите имя файла')
+                if self.path == '/api/tools/inspect-ecg':
+                    return self.answer(200, direct_tools.inspect(raw, filename))
+                result = direct_tools.import_existing(self.server.store, raw, filename, data.get('patient_id'),
+                    data.get('expected_sha256'), refresh=self.path.endswith('refresh-demographics'))
+                return self.answer(200, result)
             if self.path == '/api/report':
                 if not callable(self.server.report_opener):
                     return self.answer(409, {'error': 'Открытие печати доступно в настольной программе'})

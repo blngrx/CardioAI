@@ -124,3 +124,9 @@ work/deepecg-venv/bin/python outputs/ecg-reader/ecgfounder_run_local.py --smoke-
 - Веса: [EfficientNetV2](https://huggingface.co/heartwise/EfficientNetV2_77_Classes), [WCR](https://huggingface.co/heartwise/WCR_77_Classes), [ECGFounder](https://huggingface.co/PKUDigitalHealth/ECGFounder).
 
 Исходники, веса и данные сторонних проектов сохраняют собственные лицензии и условия использования. CardioAI не предоставляет дополнительную лицензию на них. Файлы лицензий сохраняются установщиком вместе с исходниками.
+
+## Direct local AI tools
+
+Version 2.4.8 adds an optional local MCP server and a CLI for inspecting ECG files,
+listing existing patients, importing into a selected patient and recovering device age.
+See [direct connection and age handling](docs/direct-tools.md).

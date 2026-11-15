@@ -4,7 +4,7 @@
 import { analyzeECG } from './analysis2.js';
 import { extractOrlovWaveform } from './orlov-waveform.js';
 import { reviewedInterpretation } from './summary.js';
-import { ageAt } from './measure.js';
+import { ageForRecord } from './measure.js';
 import { DEEP_LABELS_RU } from './orlov-labels.js';
 
 export const ORLOV_VERSION = 'orlov-synthesis-1';
@@ -194,7 +194,7 @@ export function buildOrlovConclusion(record = {}, patient = {}, { previous = nul
   const wave = extractOrlovWaveform(record, analysis), review = reviewedInterpretation(record);
   const resolved = resolveMeasurements(record, analysis, wave, review), m = resolved.measurements;
   const models = collectModelFindings(record), findings = models.findings, conflicts = [], impression = [], sections = [];
-  const age = ageAt(patient.birthDate, record.recordedAt), adult = age !== null && age >= 18;
+  const age = ageForRecord(patient, record), adult = age !== null && age >= 18;
   const limitations = [
     { id: 'L01', text: 'Модельные гипотезы не равны установленным диагнозам; баллы не являются индивидуальной вероятностью заболевания или степенью тяжести.' },
     { id: 'L02', text: 'Отсутствие пороговой гипотезы модели не доказывает отсутствие нарушения.' },
@@ -208,6 +208,7 @@ export function buildOrlovConclusion(record = {}, patient = {}, { previous = nul
     { id: 'L10', text: 'Неизмеренные показатели не заменяются нулями или отрицательными заключениями; общая норма без полного анализа не присваивается.' },
     { id: 'L14', text: 'Для читаемого итога выделяются пороговые ответы, вошедшие в первые 10 оценок хотя бы одной модели; это правило представления, не доказанный диагностический порог. Все остальные пороговые ответы сохранены в источниках и JSON.' },
   ];
+  if (!patient.birthDate && record.devicePatient?.age) limitations.push({ id: 'L15', text: 'Возраст взят из ввода на приборе; декодирование поля предварительное, дата рождения не установлена.' });
   if (!adult) limitations.push({ id: 'L11', text: age === null ? 'Возраст не указан: взрослые нормативы для классификации не применены.' : 'Полный набор детских возрастных нормативов не реализован.' });
   if (models.models.some(m => m.eligible && !m.thresholdCount && m.ranked.length)) limitations.push({ id: 'L12', text: 'Для части моделей не заданы применимые пороги классов: ранжирование показано в источниках и не превращается в положительный диагноз.' });
   if (models.models.some(m => !m.eligible)) limitations.push({ id: 'L13', text: 'Архивные или синтетические вложения без подтверждённой связи с этой ЭКГ не включаются в положительные выводы.' });

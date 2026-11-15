@@ -148,7 +148,11 @@ def decode_field(raw):
 def device_patient(blob):
     """Text typed on the cardiograph (twin of devicePatient in app/js/ecg301.js)."""
     fields = [decode_field(blob[a:b]) for a, b in PATIENT_FIELDS]
-    return dict(fields=fields, label=' '.join(f for f in fields if f))
+    patient = dict(fields=fields, label=' '.join(f for f in fields if f))
+    age = int.from_bytes(blob[61:63], 'little')
+    if blob[63] == 4 and 1 <= age <= 120:
+        patient['age'] = dict(years=age, source='device-header', offset=61, decodingVerified=False)
+    return patient
 
 
 def fold_word(word):
@@ -315,6 +319,7 @@ class FolderWorker:
             if not duplicate:
                 record['patientId'] = patient['id']
                 self.store.save_record(record)
+                patient = remember_device_age(self.store, patient, record)
             self.write_result(patient, record, duplicate, len(existing) + (0 if duplicate else 1))
             self.move(path, self.root / DONE / safe_name(folder or full_name(patient)))
             self._note(file=path.name, patient=folder or full_name(patient), status='duplicate' if duplicate else 'ok',
@@ -452,6 +457,16 @@ def save_settings(data_root, **changes):
     tmp.write_text(json.dumps(settings, ensure_ascii=False, indent=2), encoding='utf-8')
     tmp.replace(path)
     return settings
+
+
+def remember_device_age(store, patient, record):
+    age = record.get('devicePatient', {}).get('age')
+    recorded = record.get('recordedAt')
+    if not age or not recorded or (patient.get('deviceAge') or {}).get('recordedAt', '') > recorded:
+        return patient
+    patient = dict(patient, deviceAge=dict(age, recordedAt=recorded, sha256=record.get('sha256')),
+                   updatedAt=datetime.now(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00', 'Z'))
+    return store.save_patient(patient)
 
 
 if __name__ == '__main__':  # quick manual run: python folder_worker.py <exchange folder> <store folder>

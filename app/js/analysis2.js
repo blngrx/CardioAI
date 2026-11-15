@@ -2,7 +2,7 @@
 // stay separate. Automatic delineation is provisional, never a clinical review.
 import { LEADS } from './ecg301.js';
 import { measureWaveform, axisFromAreas, intervalsFromFiducials } from './waveform.js';
-import { ageAt } from './measure.js';
+import { ageForRecord } from './measure.js';
 
 export const ANALYSIS2_VERSION = '2.0.0-research.1';
 // Map only shared concepts; keep scores and thresholds model-specific.
@@ -274,7 +274,8 @@ export function analyzeECG(record, patient = {}, { previous = null } = {}) {
   const sokolow = byLead.V1.s_mV != null && (byLead.V5.r_mV != null || byLead.V6.r_mV != null)
     ? Math.abs(byLead.V1.s_mV) + Math.max(byLead.V5.r_mV ?? 0, byLead.V6.r_mV ?? 0) : null;
   result.measurements.sokolow = metric(sokolow, 'мВ', result.boundarySource, amplitude && reviewed);
-  const age = ageAt(patient.birthDate, record.recordedAt);
+  const age = ageForRecord(patient, record);
+  if (!patient.birthDate && record.devicePatient?.age) result.limitations.push('Возраст из ввода на приборе; декодирование поля предварительное, дата рождения не установлена.');
   const adult = age !== null && age >= 18;
   const m = result.measurements, durationReady = reviewed && timing && adult;
   result.findings.push(finding('wideQRS', 'Широкий QRS ≥120 мс', durationReady && m.QRS_ms.value !== null,

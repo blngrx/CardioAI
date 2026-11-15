@@ -56,7 +56,14 @@ function decodeField(bytes) {
 
 export function devicePatient(bytes) {
   const fields = PATIENT_FIELDS.map(([a, b]) => decodeField(bytes.slice(a, b)));
-  return { fields, label: fields.filter(Boolean).join(' ') };
+  const patient = { fields, label: fields.filter(Boolean).join(' ') };
+  // Observed ECG301 headers: uint16 LE at 61, unit marker 4 at 63.
+  // 25/63/65 match the entered ages in the available recordings. No DOB is stored here.
+  // Keep the inferred decoding and original value explicit; never fabricate a birthday or sex.
+  const age = bytes[61] + 256 * bytes[62];
+  if (bytes[63] === 4 && age >= 1 && age <= 120)
+    patient.age = { years: age, source: 'device-header', offset: 61, decodingVerified: false };
+  return patient;
 }
 
 export function parseECG301(buffer) {

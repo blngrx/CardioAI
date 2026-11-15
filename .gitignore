@@ -16,6 +16,8 @@ __pycache__/
 *.zip
 *.log
 .venv/
+.venv-tools/
+.venv-desktop/
 node_modules/
 android/
 desktop/build/

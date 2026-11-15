@@ -16,13 +16,14 @@ for path in list(reader.glob('*.py')) + [reader / 'fairseq-python312-compat.patc
     if not path.name.startswith('test_'):
         datas.append((str(path), 'outputs/ecg-reader'))
 datas += [(str(root / 'scripts' / 'setup_models.py'), 'scripts'), (str(root / 'model-assets'), 'model-assets'),
+          (str(root / 'scripts' / 'cardioai_tools.py'), 'scripts'),
           (str(root / 'requirements.txt'), '.')]
 
 a = Analysis(
     [str(root / 'desktop' / 'cardioai_desktop.py')],
     pathex=[str(reader)],
     datas=datas,
-    hiddenimports=['deepecg_local_server', 'patient_store', 'model_setup', 'folder_worker', 'ecg_reader', 'founder_report', 'research_report'],
+    hiddenimports=['deepecg_local_server', 'patient_store', 'model_setup', 'folder_worker', 'ecg_reader', 'founder_report', 'research_report', 'direct_tools'],
     excludes=['numpy', 'scipy', 'torch', 'pandas', 'matplotlib', 'tkinter'],
 )
 pyz = PYZ(a.pure)
@@ -34,5 +35,5 @@ coll = COLLECT(exe, a.binaries, a.datas, name='CardioAI')
 if sys.platform == 'darwin':
     app = BUNDLE(coll, name='CardioAI.app', icon=icon if Path(icon).is_file() else None,
                  bundle_identifier='io.github.kojexy.cardioai',
-                 info_plist={'NSHighResolutionCapable': True, 'CFBundleShortVersionString': '2.4.7',
+                 info_plist={'NSHighResolutionCapable': True, 'CFBundleShortVersionString': '2.4.8',
                              'CFBundleDevelopmentRegion': 'ru', 'CFBundleLocalizations': ['ru']})

@@ -1,13 +1,13 @@
 // CardioAI single-page app: patients, ECG history, serial comparison.
 import { LEADS, ASSUMED, ECG301_SIZES, parseECG301, sha256Hex } from './ecg301.js';
-import { deriveMeasurements, ageAt } from './measure.js';
+import { deriveMeasurements, patientAgeText } from './measure.js';
 import { compareRecords, autoComparisons, trend, sustainedTrends, rangeStatus, normalRange, LEVEL_TEXT } from './compare.js';
 import { RULES, MEASURE_LABELS } from './rules.js';
 import { openStore, newId, exportAll, importAll } from './store.js';
 import { trendChart, beatOverlay, stripChart } from './charts.js';
 import { toMillivolts } from './signal.js';
 import { saveFile, readFile, printReport } from './files.js';
-import { fileDeviceRecord, linkDeviceName } from './autofile.js';
+import { fileDeviceRecord, linkDeviceName, rememberDeviceAge } from './autofile.js';
 import { recordReport, comparisonReport, REPORT_VARIANTS } from './report.js';
 import { analyzeECG } from './analysis2.js';
 import { detailedAnalysisReport, ANALYSIS2_LABELS, FINDING_STATUS, STAGE_STATUS } from './analysis2-report.js';
@@ -177,7 +177,6 @@ function plural(n, one, few, many) {
   const a = n % 10, b = n % 100;
   return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
 }
-const ageText = age => age === null ? null : `${age} ${plural(age, 'год', 'года', 'лет')}`;
 const initials = p => [p.surname, p.name].map(s => (s || '').charAt(0)).join('').toUpperCase() || '?';
 function fullName(p) { return [p.surname, p.name, p.middleName].filter(Boolean).join(' ') || 'Без имени'; }
 function val(v, unit) {
@@ -296,7 +295,7 @@ function patientRow(p, c, first) {
   return h('a', { class: 'prow' + (first ? ' first' : ''), href: '#/patient/' + p.id },
     h('span', { class: 'avatar', 'aria-hidden': 'true' }, initials(p)),
     h('div', {}, h('div', { class: 'name' }, fullName(p)),
-      h('div', { class: 'meta' }, [ageText(ageAt(p.birthDate)), SEX[p.sex], c.n ? `ЭКГ: ${c.n}` : 'ЭКГ нет'].filter(Boolean).join(' · '))),
+      h('div', { class: 'meta' }, [patientAgeText(p), SEX[p.sex], c.n ? `ЭКГ: ${c.n}` : 'ЭКГ нет'].filter(Boolean).join(' · '))),
     h('div', { class: 'last' }, c.last ? [h('b', {}, shortDate(c.last)), 'последняя ЭКГ'] : null),
     h('span', { class: 'chev' }, icon('next')));
 }
@@ -389,7 +388,7 @@ async function viewPatient(id) {
   const addCard = addRecordCard(patient, records);
   if (records.length) addCard.classList.add('hidden');
   const parts = [backLink('#/patients', 'Пациенты'),
-    pageHead(fullName(patient), [ageText(ageAt(patient.birthDate)), SEX[patient.sex], patient.birthDate ? 'дата рождения ' + shortDate(patient.birthDate) : null].filter(Boolean).join(' · '),
+    pageHead(fullName(patient), [patientAgeText(patient), SEX[patient.sex], patient.birthDate ? 'дата рождения ' + shortDate(patient.birthDate) : null].filter(Boolean).join(' · '),
       btn('Изменить', () => show(editCard), '', 'edit'), btn('Добавить ЭКГ', () => show(addCard), 'primary', 'plus')),
     patient.notes ? h('p', { class: 'muted' }, patient.notes) : null,
     editCard, addCard];
@@ -547,7 +546,8 @@ function addRecordCard(patient, records) {
     if (record.sha256 && records.some(r => r.sha256 === record.sha256)) throw Error('Этот файл уже есть в истории пациента');
     await state.store.saveRecord(record);
     // Next files with this device name go to this patient automatically.
-    if (record.devicePatient?.label) await linkDeviceName(state.store, patient, record.devicePatient.label);
+    const linked = record.devicePatient?.label ? await linkDeviceName(state.store, patient, record.devicePatient.label) : patient;
+    await rememberDeviceAge(state.store, linked, record);
     go(`#/record/${patient.id}/${record.id}`);
   };
   // Device file: read at once, then confirm the date.

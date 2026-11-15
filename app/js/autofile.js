@@ -58,6 +58,14 @@ export async function linkDeviceName(store, patient, label) {
   return updated;
 }
 
+export async function rememberDeviceAge(store, patient, record) {
+  const age = record.devicePatient?.age;
+  if (!age || !record.recordedAt || (patient.deviceAge?.recordedAt || '') > record.recordedAt) return patient;
+  const updated = { ...patient, deviceAge: { ...age, recordedAt: record.recordedAt, sha256: record.sha256 }, updatedAt: new Date().toISOString() };
+  await store.savePatient(updated);
+  return updated;
+}
+
 // Returns { status: 'ok' | 'duplicate' | 'error', patient?, created?, message? }.
 export async function fileDeviceRecord(store, record) {
   const patients = await store.listPatients();
@@ -75,5 +83,6 @@ export async function fileDeviceRecord(store, record) {
   if (patient) patient = await linkDeviceName(store, patient, label);
   else { patient = patientFromDevice(record.devicePatient); await store.savePatient(patient); created = true; }
   await store.saveRecord({ ...record, patientId: patient.id });
+  patient = await rememberDeviceAge(store, patient, record);
   return { status: 'ok', patient, created };
 }
